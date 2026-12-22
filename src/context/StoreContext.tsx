@@ -16,6 +16,7 @@ interface StoreContextValue {
   shippingId: ShippingOption['id'];
   isCartOpen: boolean;
   isChatOpen: boolean;
+  isOnboardingOpen: boolean;
   pendingChatPrompt: string | null;
   toast: ToastState | null;
   cartCount: number;
@@ -24,6 +25,7 @@ interface StoreContextValue {
   orderTotal: number;
   setCartOpen: (open: boolean) => void;
   setChatOpen: (open: boolean) => void;
+  setOnboardingOpen: (open: boolean) => void;
   openChatWithPrompt: (prompt: string) => void;
   clearPendingChatPrompt: () => void;
   setShippingId: (id: ShippingOption['id']) => void;
@@ -50,6 +52,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [shippingId, setShippingId] = useState<ShippingOption['id']>('usps-standard');
   const [isCartOpen, setCartOpen] = useState(false);
   const [isChatOpen, setChatOpen] = useState(false);
+  const [isOnboardingOpen, setOnboardingOpen] = useState<boolean>(true);
   const [pendingChatPrompt, setPendingChatPrompt] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -174,6 +177,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       shippingId,
       isCartOpen,
       isChatOpen,
+      isOnboardingOpen,
       pendingChatPrompt,
       toast,
       cartCount,
@@ -182,6 +186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       orderTotal,
       setCartOpen,
       setChatOpen,
+      setOnboardingOpen,
       openChatWithPrompt,
       clearPendingChatPrompt,
       setShippingId,
@@ -201,6 +206,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       shippingId,
       isCartOpen,
       isChatOpen,
+      isOnboardingOpen,
       pendingChatPrompt,
       toast,
       cartCount,
@@ -208,6 +214,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       shippingCost,
       orderTotal,
       addToCart,
+      setOnboardingOpen,
       openChatWithPrompt,
       clearPendingChatPrompt,
       updateQuantity,

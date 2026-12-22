@@ -65,7 +65,7 @@ const DEFAULT_PROFILE: ProfileData = {
 
 export function ProfilePage() {
   const navigate = useNavigate();
-  const { showToast, openChatWithPrompt } = useStore();
+  const { showToast, openChatWithPrompt, setOnboardingOpen } = useStore();
 
   const [profile, setProfile] = useState<ProfileData>(() =>
     readStorage<ProfileData>(PROFILE_STORAGE_KEY, DEFAULT_PROFILE),
@@ -387,6 +387,22 @@ export function ProfilePage() {
           aria-label="Account and store menu"
           className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-xs"
         >
+          <button
+            type="button"
+            onClick={() => setOnboardingOpen(true)}
+            className="flex w-full cursor-pointer items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 active:bg-muted sm:px-5"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-foreground">Welcome Tour</p>
+              <p className="truncate text-xs text-muted-foreground">
+                Replay the app onboarding experience
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
           {menuItems.map(({ to, icon: Icon, title, subtitle }) => (
             <Link
               key={to}
