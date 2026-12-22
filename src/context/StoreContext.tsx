@@ -15,12 +15,17 @@ interface StoreContextValue {
   theme: 'light' | 'dark';
   shippingId: ShippingOption['id'];
   isCartOpen: boolean;
+  isChatOpen: boolean;
+  pendingChatPrompt: string | null;
   toast: ToastState | null;
   cartCount: number;
   subtotal: number;
   shippingCost: number;
   orderTotal: number;
   setCartOpen: (open: boolean) => void;
+  setChatOpen: (open: boolean) => void;
+  openChatWithPrompt: (prompt: string) => void;
+  clearPendingChatPrompt: () => void;
   setShippingId: (id: ShippingOption['id']) => void;
   addToCart: (product: Product, opts?: { quantity?: number; variant?: string; milestoneNote?: string }) => void;
   updateQuantity: (key: string, quantity: number) => void;
@@ -44,7 +49,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => readStorage<'light' | 'dark'>(THEME_KEY, 'light'));
   const [shippingId, setShippingId] = useState<ShippingOption['id']>('usps-standard');
   const [isCartOpen, setCartOpen] = useState(false);
+  const [isChatOpen, setChatOpen] = useState(false);
+  const [pendingChatPrompt, setPendingChatPrompt] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  const openChatWithPrompt = useCallback((prompt: string) => {
+    setPendingChatPrompt(prompt);
+    setChatOpen(true);
+  }, []);
+
+  const clearPendingChatPrompt = useCallback(() => {
+    setPendingChatPrompt(null);
+  }, []);
 
   useEffect(() => {
     writeStorage(CART_KEY, cart);
@@ -157,12 +173,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       theme,
       shippingId,
       isCartOpen,
+      isChatOpen,
+      pendingChatPrompt,
       toast,
       cartCount,
       subtotal,
       shippingCost,
       orderTotal,
       setCartOpen,
+      setChatOpen,
+      openChatWithPrompt,
+      clearPendingChatPrompt,
       setShippingId,
       addToCart,
       updateQuantity,
@@ -179,12 +200,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       theme,
       shippingId,
       isCartOpen,
+      isChatOpen,
+      pendingChatPrompt,
       toast,
       cartCount,
       subtotal,
       shippingCost,
       orderTotal,
       addToCart,
+      openChatWithPrompt,
+      clearPendingChatPrompt,
       updateQuantity,
       removeFromCart,
       clearCart,

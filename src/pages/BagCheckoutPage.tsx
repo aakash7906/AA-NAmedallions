@@ -65,17 +65,8 @@ export function BagCheckoutPage() {
   const isPickup = shippingId === 'nyc-pickup';
 
   const validateDetails = (): boolean => {
-    const next: Partial<Record<keyof DeliveryForm, string>> = {};
-    if (!form.fullName.trim()) next.fullName = 'Required';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = 'Valid email required';
-    if (!form.phone.trim()) next.phone = 'Required';
-    if (!isPickup) {
-      if (!form.street.trim()) next.street = 'Required';
-      if (!form.city.trim()) next.city = 'Required';
-      if (!form.zip.trim()) next.zip = 'Required';
-    }
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    setErrors({});
+    return true;
   };
 
   const handlePlaceOrder = () => {

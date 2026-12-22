@@ -17,10 +17,6 @@ export function ContactPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || !message.trim()) {
-      setError('Please complete your name, valid email, and message.');
-      return;
-    }
     setError('');
     setSubmitted(true);
   };

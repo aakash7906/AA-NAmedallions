@@ -6,11 +6,13 @@ import {
   MapPin,
   Package,
   RotateCcw,
+  Sparkles,
   Truck,
 } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useStore } from '@/context/StoreContext';
 import {
   CATEGORIES,
   MILESTONE_CHIPS,
@@ -29,6 +31,7 @@ const TRUST_ITEMS = [
 ];
 
 export function HomePage() {
+  const { setChatOpen } = useStore();
   const bestsellers = getBestsellers(6);
   const aaCoins = getProductsByCategory('aa-medallions').slice(0, 6);
   const books = getProductsByCategory('books').slice(0, 6);
@@ -60,6 +63,16 @@ export function HomePage() {
             <p className="mt-2.5 text-sm text-hero-foreground/85 sm:text-base">
               AA &amp; NA medallions, books, crystals, and gifts.
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                onClick={() => setChatOpen(true)}
+                className="rounded-full"
+              >
+                <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                Ask AI Gift Concierge
+              </Button>
+            </div>
           </div>
         </div>
       </section>

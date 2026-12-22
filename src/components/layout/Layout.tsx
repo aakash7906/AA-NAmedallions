@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
+import { AiChatbot } from '@/components/AiChatbot';
 import { CartDrawer } from '@/components/CartDrawer';
 import { SearchSheet } from '@/components/SearchSheet';
 import { DesktopDeviceFrame } from '@/components/layout/DesktopDeviceFrame';
@@ -47,6 +48,7 @@ export function Layout() {
 
         {!hideTabBar ? <MobileTabBar /> : null}
         <CartDrawer />
+        <AiChatbot />
         <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
 
         {toast ? (

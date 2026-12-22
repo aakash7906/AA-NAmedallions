@@ -8,6 +8,7 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Star,
   Truck,
   X,
@@ -22,6 +23,11 @@ import {
   getProductByHandle,
   getRelatedProducts,
 } from '@/data/catalog';
+import {
+  generateEngravingSuggestions,
+  getSmartGiftBundle,
+  type MessageTone,
+} from '@/lib/aiEngine';
 import { cn, formatPrice, getDiscountPercent } from '@/lib/utils';
 
 type DetailTab = 'details' | 'shipping' | 'returns';
@@ -39,11 +45,19 @@ export function ProductDetailPage() {
     product?.variants[0] ?? '',
   );
   const [milestoneNote, setMilestoneNote] = useState('');
+  const [aiTone, setAiTone] = useState<MessageTone>('Heartfelt');
+  const [aiMilestone, setAiMilestone] = useState('1 Year');
+  const [showAiNotes, setShowAiNotes] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [tab, setTab] = useState<DetailTab>('details');
 
   const categoryMeta = getCategoryById(product?.category);
   const related = useMemo(() => (product ? getRelatedProducts(product, 6) : []), [product]);
+  const smartBundle = useMemo(() => (product ? getSmartGiftBundle(product) : null), [product]);
+  const aiSuggestions = useMemo(
+    () => (product ? generateEngravingSuggestions(product, aiTone, aiMilestone || '1 Year') : []),
+    [product, aiTone, aiMilestone],
+  );
 
   if (!product) {
     return (
@@ -222,19 +236,79 @@ export function ProductDetailPage() {
               </div>
             ) : null}
 
-            {/* Optional Milestone / Gift Note */}
-            {product.supportsEngraving ? (
-              <div className="mt-5 rounded-2xl border border-border bg-surface-subtle p-3.5">
-                <label htmlFor="milestone-note" className="mb-1.5 block text-xs font-bold text-foreground">
-                  Milestone / Gift Note <span className="font-normal text-muted-foreground">(Optional)</span>
-                </label>
+            {/* Optional Milestone / Gift Note + AI Message Generator */}
+            {product.supportsEngraving || product.category === 'cards' ? (
+              <div className="mt-5 rounded-2xl border border-border bg-surface-subtle p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="milestone-note" className="block text-xs font-bold text-foreground">
+                    {product.category === 'cards' ? 'Inside Card Message' : 'Milestone / Gift Note'}{' '}
+                    <span className="font-normal text-muted-foreground">(Optional)</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowAiNotes((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/20 cursor-pointer"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    {showAiNotes ? 'Hide AI Ideas' : 'AI Message Ideas'}
+                  </button>
+                </div>
+
                 <Input
                   id="milestone-note"
                   value={milestoneNote}
                   onChange={(e) => setMilestoneNote(e.target.value)}
-                  placeholder="e.g. 5 Years Proud · Happy Anniversary"
-                  maxLength={60}
+                  placeholder={
+                    product.category === 'cards'
+                      ? 'Write a personal note or pick an AI suggestion below'
+                      : 'e.g. 5 Years Proud · Happy Anniversary'
+                  }
+                  maxLength={product.category === 'cards' ? 140 : 60}
                 />
+
+                {showAiNotes ? (
+                  <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex gap-1">
+                        {(['Heartfelt', 'Traditional', 'Lighthearted'] as MessageTone[]).map((tone) => (
+                          <button
+                            key={tone}
+                            type="button"
+                            onClick={() => setAiTone(tone)}
+                            className={cn(
+                              'rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
+                              aiTone === tone
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            {tone}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={aiMilestone}
+                        onChange={(e) => setAiMilestone(e.target.value)}
+                        aria-label="Milestone"
+                        placeholder="Milestone (e.g. 1 Year)"
+                        className="h-7 w-28 rounded-full border border-border bg-background px-2.5 text-[11px] text-foreground"
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      {aiSuggestions.map((suggestion) => (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => setMilestoneNote(suggestion)}
+                          className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:border-primary hover:bg-accent cursor-pointer"
+                        >
+                          &ldquo;{suggestion}&rdquo;
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -364,6 +438,59 @@ export function ProductDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* AI Complete the Milestone Gift Bundle */}
+        {smartBundle && smartBundle.items.length > 0 ? (
+          <section className="mt-10 rounded-3xl border border-border bg-card p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <Badge variant="secondary" className="mb-2 gap-1">
+                  <Sparkles className="h-3 w-3" /> AI Gift Bundler
+                </Badge>
+                <h2 className="font-display text-xl font-semibold text-foreground">
+                  Complete the Milestone Gift
+                </h2>
+                <p className="mt-1 max-w-2xl text-xs text-muted-foreground sm:text-sm">
+                  {smartBundle.reason}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                disabled={!product.available}
+                onClick={() => {
+                  handleAdd();
+                  smartBundle.items.forEach((item) => addToCart(item));
+                  setCartOpen(true);
+                }}
+              >
+                Add Complete Bundle · {formatPrice(smartBundle.totalPrice)}
+              </Button>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {[product, ...smartBundle.items].map((item, idx) => (
+                <Link
+                  key={item.id}
+                  to={`/product/${item.handle}`}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-surface-subtle p-3 transition-colors hover:border-primary"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    className="h-14 w-14 shrink-0 rounded-xl bg-media-bg object-contain p-1"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {idx === 0 ? 'This Item' : 'AI Paired'}
+                    </p>
+                    <p className="truncate text-xs font-semibold text-foreground">{item.title}</p>
+                    <p className="text-xs font-bold text-primary">{formatPrice(item.price)}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {/* Related Products */}
         {related.length > 0 ? (

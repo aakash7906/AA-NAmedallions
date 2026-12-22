@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Package, Users } from 'lucide-react';
+import { format } from 'date-fns';
+import { ArrowRight, CheckCircle2, Package, Sparkles, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input, Textarea } from '@/components/ui/input';
 import { STORE_INFO } from '@/data/catalog';
+import { parseBulkOrderPrompt } from '@/lib/aiEngine';
 import { cn } from '@/lib/utils';
 
 type BulkStep = 'items' | 'contact' | 'review' | 'done';
@@ -24,7 +27,7 @@ export function BulkOrdersPage() {
   const [step, setStep] = useState<BulkStep>('items');
   const [selectedTypes, setSelectedTypes] = useState<string[]>(['AA Medallions & Chips']);
   const [qtyTier, setQtyTier] = useState(QTY_TIERS[1]);
-  const [eventDate, setEventDate] = useState('');
+  const [eventDate, setEventDate] = useState<Date | undefined>(undefined);
   const [name, setName] = useState('');
   const [groupName, setGroupName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,6 +35,19 @@ export function BulkOrdersPage() {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [refId, setRefId] = useState('');
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiSummary, setAiSummary] = useState('');
+
+  const handleAiAutoFill = (raw?: string) => {
+    const text = (raw ?? aiPrompt).trim();
+    if (!text) return;
+    const parsed = parseBulkOrderPrompt(text);
+    setSelectedTypes(parsed.selectedTypes);
+    setQtyTier(parsed.qtyTier);
+    setNotes(parsed.notes);
+    setAiSummary(parsed.summary);
+    setError('');
+  };
 
   const toggleType = (label: string) => {
     setSelectedTypes((prev) =>
@@ -40,19 +56,11 @@ export function BulkOrdersPage() {
   };
 
   const handleNextFromItems = () => {
-    if (selectedTypes.length === 0) {
-      setError('Please select at least one item type.');
-      return;
-    }
     setError('');
     setStep('contact');
   };
 
   const handleNextFromContact = () => {
-    if (!name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Enter your name and a valid email address.');
-      return;
-    }
     setError('');
     setStep('review');
   };
@@ -89,16 +97,13 @@ export function BulkOrdersPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mb-6">
+      <div className="mb-3">
         <Badge variant="secondary" className="mb-2">
           <Users className="mr-1 h-3 w-3" /> Groups · Meetings · Conventions
         </Badge>
         <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           Bulk &amp; Group Orders
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Special pricing for treasurers, secretaries, sponsors, and gift shops.
-        </p>
       </div>
 
       {/* Stepper */}
@@ -123,6 +128,55 @@ export function BulkOrdersPage() {
       <div className="rounded-3xl border border-border bg-card p-5 sm:p-7">
         {step === 'items' ? (
           <div className="space-y-6">
+            {/* AI Bulk Quote Assistant */}
+            <div className="rounded-2xl border border-primary/25 bg-primary-soft/40 p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                <Sparkles className="h-4 w-4 text-primary" />
+                AI Bulk Quote Assistant
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Describe your meeting or group needs in plain English and we&apos;ll pre-fill your categories, quantity tier, and notes.
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="e.g. Weekly AA meeting of 40 people: 24-hr chips, bronze coins, 15 Big Books"
+                  className="h-10 flex-1 bg-card text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleAiAutoFill()}
+                  disabled={!aiPrompt.trim()}
+                  className="h-10 shrink-0 rounded-full px-4 text-xs"
+                >
+                  Auto-Fill
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'New AA meeting of 40: monthly chips & 15 Big Books',
+                  'Treatment center: 120 AA & NA bronze coins + sponsor cards',
+                ].map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => {
+                      setAiPrompt(ex);
+                      handleAiAutoFill(ex);
+                    }}
+                    className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-primary cursor-pointer"
+                  >
+                    {ex}
+                  </button>
+                ))}
+              </div>
+              {aiSummary ? (
+                <p className="text-xs font-semibold text-primary">{aiSummary}</p>
+              ) : null}
+            </div>
+
             <div>
               <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 What do you need?
@@ -177,7 +231,12 @@ export function BulkOrdersPage() {
               <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Needed By Date (Optional)
               </label>
-              <Input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+              <DatePicker
+                value={eventDate}
+                onChange={setEventDate}
+                placeholder="Pick a date"
+                disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+              />
             </div>
 
             {error ? <p className="text-xs font-semibold text-destructive">{error}</p> : null}
@@ -234,7 +293,7 @@ export function BulkOrdersPage() {
             <div className="space-y-2 rounded-2xl bg-surface-subtle p-4 text-sm">
               <p><strong className="text-foreground">Items:</strong> <span className="text-muted-foreground">{selectedTypes.join(', ')}</span></p>
               <p><strong className="text-foreground">Quantity:</strong> <span className="text-muted-foreground">{qtyTier}</span></p>
-              {eventDate ? <p><strong className="text-foreground">Target Date:</strong> <span className="text-muted-foreground">{eventDate}</span></p> : null}
+              {eventDate ? <p><strong className="text-foreground">Target Date:</strong> <span className="text-muted-foreground">{format(eventDate, 'PPP')}</span></p> : null}
               <p><strong className="text-foreground">Contact:</strong> <span className="text-muted-foreground">{name}{groupName ? ` (${groupName})` : ''} · {email}</span></p>
               {notes ? <p><strong className="text-foreground">Notes:</strong> <span className="text-muted-foreground">{notes}</span></p> : null}
             </div>

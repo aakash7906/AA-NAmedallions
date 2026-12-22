@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet } from '@/components/ui/sheet';
 import { CATEGORIES, PRODUCTS, getCategoryById } from '@/data/catalog';
+import { semanticSearchProducts } from '@/lib/aiEngine';
 import { cn } from '@/lib/utils';
 import type { CategoryId } from '@/types/store';
 
@@ -77,8 +78,10 @@ export function ShopPage() {
     }
 
     if (q) {
+      const semanticHits = new Set(semanticSearchProducts(q, 80).products.map((p) => p.id));
       list = list.filter(
         (p) =>
+          semanticHits.has(p.id) ||
           p.title.toLowerCase().includes(q) ||
           p.summary.toLowerCase().includes(q) ||
           p.vendor.toLowerCase().includes(q) ||

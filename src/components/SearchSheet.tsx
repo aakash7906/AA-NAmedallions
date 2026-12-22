@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Search } from 'lucide-react';
+import { ArrowRight, Search, Sparkles } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Sheet } from '@/components/ui/sheet';
-import { CATEGORIES, PRODUCTS } from '@/data/catalog';
+import { CATEGORIES } from '@/data/catalog';
+import { semanticSearchProducts } from '@/lib/aiEngine';
 import { formatPrice } from '@/lib/utils';
 
 interface SearchSheetProps {
@@ -11,23 +13,24 @@ interface SearchSheetProps {
   onClose: () => void;
 }
 
-const QUICK_TERMS = ['Bronze', 'Tricolor', 'Bling', 'Silver', 'Big Book', 'Sponsor', 'Candle', 'Serenity'];
+const QUICK_TERMS = [
+  '1 Year AA medallion',
+  'Funny gift for sponsee under $20',
+  'Glow in the dark NA coin',
+  'Bronze',
+  'Tricolor',
+  'Big Book',
+  'Crystal',
+];
 
 export function SearchSheet({ open, onClose }: SearchSheetProps) {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return PRODUCTS.slice(0, 6);
-    return PRODUCTS.filter(
-      (p) =>
-        p.title.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.subcategories.some((s) => s.toLowerCase().includes(q)) ||
-        p.summary.toLowerCase().includes(q),
-    ).slice(0, 10);
-  }, [query]);
+  const { products: matches, intentTags } = useMemo(
+    () => semanticSearchProducts(query, 10),
+    [query],
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +51,7 @@ export function SearchSheet({ open, onClose }: SearchSheetProps) {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search medallions, books, cards, crystals…"
+            placeholder="Try: 'funny gift for sponsee under $20' or '1 year AA'…"
             className="h-12 rounded-full pl-10 pr-24"
           />
           <button
@@ -106,10 +109,18 @@ export function SearchSheet({ open, onClose }: SearchSheetProps) {
 
         {/* Live results */}
         <div>
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {query.trim() ? `Results (${matches.length})` : 'Featured Picks'}
-            </p>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {query.trim() ? `Results (${matches.length})` : 'Featured Picks'}
+              </p>
+              {query.trim() && intentTags.length > 0 ? (
+                <Badge variant="secondary" className="gap-1 text-[10px]">
+                  <Sparkles className="h-2.5 w-2.5" />
+                  {intentTags.join(' · ')}
+                </Badge>
+              ) : null}
+            </div>
             <button
               type="button"
               onClick={handleSubmit}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
+  CalendarHeart,
   ChevronRight,
   Clock,
   Images,
@@ -13,6 +14,9 @@ import {
   Package,
   Pencil,
   Phone,
+  Plus,
+  Sparkles,
+  Trash2,
   User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,10 +24,28 @@ import { Input } from '@/components/ui/input';
 import { Sheet } from '@/components/ui/sheet';
 import { useStore } from '@/context/StoreContext';
 import { STORE_INFO } from '@/data/catalog';
+import { computeMilestoneStatus } from '@/lib/aiEngine';
 import { readStorage, writeStorage } from '@/lib/utils';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const PROFILE_STORAGE_KEY = 'choices_profile_v1';
+const MILESTONES_STORAGE_KEY = 'choices_milestones_v1';
+
+interface TrackedMilestone {
+  id: string;
+  label: string;
+  date: string;
+  fellowship: 'AA' | 'NA';
+}
+
+const DEFAULT_MILESTONES: TrackedMilestone[] = [
+  {
+    id: 'm-self',
+    label: 'My Sobriety',
+    date: new Date(Date.now() - 340 * 86400000).toISOString().slice(0, 10),
+    fellowship: 'AA',
+  },
+];
 
 interface ProfileData {
   name: string;
@@ -43,11 +65,18 @@ const DEFAULT_PROFILE: ProfileData = {
 
 export function ProfilePage() {
   const navigate = useNavigate();
-  const { showToast } = useStore();
+  const { showToast, openChatWithPrompt } = useStore();
 
   const [profile, setProfile] = useState<ProfileData>(() =>
     readStorage<ProfileData>(PROFILE_STORAGE_KEY, DEFAULT_PROFILE),
   );
+  const [milestones, setMilestones] = useState<TrackedMilestone[]>(() =>
+    readStorage<TrackedMilestone[]>(MILESTONES_STORAGE_KEY, DEFAULT_MILESTONES),
+  );
+  const [addingMilestone, setAddingMilestone] = useState(false);
+  const [newLabel, setNewLabel] = useState('');
+  const [newDate, setNewDate] = useState('');
+  const [newFellowship, setNewFellowship] = useState<'AA' | 'NA'>('AA');
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState<Omit<ProfileData, 'signedIn'>>({
     name: profile.name,
@@ -60,6 +89,31 @@ export function ProfilePage() {
   const persistProfile = (next: ProfileData) => {
     setProfile(next);
     writeStorage(PROFILE_STORAGE_KEY, next);
+  };
+
+  const handleAddMilestone = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next: TrackedMilestone[] = [
+      ...milestones,
+      {
+        id: `m-${Date.now()}`,
+        label: newLabel.trim() || 'Milestone',
+        date: newDate || new Date().toISOString().slice(0, 10),
+        fellowship: newFellowship,
+      },
+    ];
+    setMilestones(next);
+    writeStorage(MILESTONES_STORAGE_KEY, next);
+    setNewLabel('');
+    setNewDate('');
+    setAddingMilestone(false);
+    showToast('Milestone saved privately on this device', 'success');
+  };
+
+  const handleRemoveMilestone = (id: string) => {
+    const next = milestones.filter((m) => m.id !== id);
+    setMilestones(next);
+    writeStorage(MILESTONES_STORAGE_KEY, next);
   };
 
   const handleBack = () => {
@@ -85,21 +139,14 @@ export function ProfilePage() {
     e.preventDefault();
     const trimmedName = draft.name.trim();
     const trimmedEmail = draft.email.trim();
-    if (!trimmedName) {
-      setFormError('Please enter your name.');
-      return;
-    }
-    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setFormError('Please enter a valid email address.');
-      return;
-    }
     persistProfile({
-      name: trimmedName,
+      name: trimmedName || DEFAULT_PROFILE.name,
       email: trimmedEmail || DEFAULT_PROFILE.email,
       community: draft.community.trim() || 'Recovery Community',
       location: draft.location.trim() || 'New York, NY',
       signedIn: true,
     });
+    setFormError('');
     setEditOpen(false);
     showToast('Profile updated', 'success');
   };
@@ -208,6 +255,130 @@ export function ProfilePage() {
                 {profile.signedIn ? profile.location : 'New York, NY'}
               </span>
             </span>
+          </div>
+        </section>
+
+        {/* Sobriety & Sponsee Milestone Tracker */}
+        <section className="overflow-hidden rounded-3xl border border-border bg-card p-4 shadow-xs sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary">
+                <CalendarHeart className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-foreground">Milestone Tracker</h2>
+                <p className="text-[11px] text-muted-foreground">
+                  Stored privately on your device · Use nicknames
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-full px-3 text-xs"
+              onClick={() => setAddingMilestone((v) => !v)}
+            >
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              {addingMilestone ? 'Cancel' : 'Add'}
+            </Button>
+          </div>
+
+          {addingMilestone ? (
+            <form onSubmit={handleAddMilestone} className="mt-3 space-y-2.5 rounded-2xl border border-border bg-surface-subtle p-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Input
+                  value={newLabel}
+                  onChange={(e) => setNewLabel(e.target.value)}
+                  placeholder="Nickname (e.g. Alex - Sponsee)"
+                  className="h-9 text-xs"
+                />
+                <Input
+                  type="date"
+                  value={newDate}
+                  onChange={(e) => setNewDate(e.target.value)}
+                  aria-label="Sobriety date"
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex gap-1.5">
+                  {(['AA', 'NA'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setNewFellowship(f)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
+                        newFellowship === f
+                          ? 'bg-primary text-primary-foreground'
+                          : 'border border-border bg-card text-foreground'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+                <Button type="submit" size="sm" className="h-8 rounded-full px-4 text-xs">
+                  Save Milestone
+                </Button>
+              </div>
+            </form>
+          ) : null}
+
+          <div className="mt-3 space-y-2.5">
+            {milestones.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border py-5 text-center text-xs text-muted-foreground">
+                No milestones tracked yet. Add yours or a sponsee&apos;s date to get AI gift reminders.
+              </p>
+            ) : (
+              milestones.map((m) => {
+                const status = computeMilestoneStatus(m.date);
+                return (
+                  <div
+                    key={m.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface-subtle p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-foreground">
+                        {m.label} · <span className="text-primary">{m.fellowship}</span>
+                      </p>
+                      {status ? (
+                        <p className="text-[11px] text-muted-foreground">
+                          {status.daysSober} days ·{' '}
+                          <strong className="text-foreground">
+                            {status.daysUntilNext}d until {status.nextMilestoneLabel}
+                          </strong>
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {status ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="h-8 rounded-full px-3 text-[11px]"
+                          onClick={() =>
+                            openChatWithPrompt(
+                              `${status.nextMilestoneLabel} ${m.fellowship} gift for ${m.label}`,
+                            )
+                          }
+                        >
+                          <Sparkles className="mr-1 h-3 w-3" />
+                          AI Gift Pick
+                        </Button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMilestone(m.id)}
+                        aria-label={`Remove ${m.label}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </section>
 
